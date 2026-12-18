@@ -29,6 +29,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: build-tools;36.0.0
+          log-accepted-android-sdk-licenses: 'false'
       - name: Download assets and verify checksums
         shell: bash
         run: |
@@ -41,7 +45,6 @@ jobs:
       - name: Check APK signature and source notices
         shell: bash
         run: |
-          sdkmanager 'build-tools;36.0.0'
           for apk in release-assets/*.apk; do
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
           done
