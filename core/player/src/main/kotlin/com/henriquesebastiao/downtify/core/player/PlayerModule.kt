@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.core.player
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
@@ -10,6 +12,7 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.henriquesebastiao.downtify.core.data.offline.OfflineArtwork
 import com.henriquesebastiao.downtify.core.network.di.StreamingClient
 import dagger.Module
 import dagger.Provides
@@ -76,8 +79,24 @@ object PlayerModule {
     @Provides
     @Singleton
     @ArtworkDataSource
-    fun artworkDataSource(@ApplicationContext context: Context, http: OkHttpDataSource.Factory): DataSource.Factory =
-        DefaultDataSource.Factory(context, http)
+    fun artworkDataSource(
+        @ApplicationContext context: Context,
+        http: OkHttpDataSource.Factory,
+        artwork: OfflineArtwork? = null,
+    ): DataSource.Factory = ResolvingDataSource.Factory(DefaultDataSource.Factory(context, http)) { spec ->
+        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) &&
+            spec.uri.path?.contains("/api/v1/tracks/") == true && spec.uri.path?.endsWith("/cover") == true
+        ) {
+            val id = spec.uri.pathSegments.dropLast(1).lastOrNull()
+            val file = id?.let { artwork?.file(it) }
+            spec.withUri(
+                file?.let(Uri::fromFile)
+                    ?: spec.uri.buildUpon().clearQuery().appendQueryParameter("size", "300").build(),
+            )
+        } else {
+            spec
+        }
+    }
 
     private const val USER_AGENT = "Downtify-Android"
 }

@@ -1,11 +1,13 @@
 package com.henriquesebastiao.downtify.core.player
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
+import com.henriquesebastiao.downtify.core.data.offline.OfflineArtwork
 import com.henriquesebastiao.downtify.core.network.di.StreamingClient
 import com.henriquesebastiao.downtify.core.network.session.Session
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
@@ -37,7 +39,9 @@ class SessionArtworkCache @Inject constructor(
     private val sessions: SessionStore,
     @StreamingClient client: OkHttpClient,
     @ApplicationScope scope: CoroutineScope,
+    private val offlineArtwork: OfflineArtwork? = null,
 ) {
+    private val watch = context.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
     private val root = File(context.cacheDir, "session-artwork")
     private val lock = Mutex()
     private val http = client.newBuilder().callTimeout(10, TimeUnit.SECONDS).build()
@@ -64,7 +68,15 @@ class SessionArtworkCache @Inject constructor(
                 val key = digest("$mediaId\u0000$source")
                 val file = File(File(root, owner), "$key.jpg")
                 try {
-                    if (!file.isFile && (!allowNetwork || !save(source, owner, file))) return@withLock null
+                    if (!file.isFile) {
+                        val local = if (watch) offlineArtwork?.file(mediaId) else null
+                        if (local != null) {
+                            file.parentFile?.mkdirs()
+                            local.copyTo(file, overwrite = true)
+                        } else if (!allowNetwork || !save(source, owner, file)) {
+                            return@withLock null
+                        }
+                    }
                     file.setLastModified(System.currentTimeMillis())
                     trim(file)
                     Uri.Builder().scheme("content").authority("${context.packageName}.artwork")
@@ -129,13 +141,22 @@ class SessionArtworkCache @Inject constructor(
         }
     }
 
-    private fun fetch(source: Uri): ByteArray? =
-        http.newCall(Request.Builder().url(source.toString()).build()).execute().use { response ->
-            if (!response.isSuccessful) return@use null
-            val body = response.body
-            if (body.contentLength() > MAX_INPUT_BYTES) return@use null
-            body.byteStream().use(::readLimited)
-        }
+    private fun fetch(source: Uri): ByteArray? = http.newCall(
+        Request.Builder().url(
+            if (watch &&
+                source.path?.endsWith("/cover") == true
+            ) {
+                source.buildUpon().clearQuery().appendQueryParameter("size", "300").build().toString()
+            } else {
+                source.toString()
+            },
+        ).build(),
+    ).execute().use { response ->
+        if (!response.isSuccessful) return@use null
+        val body = response.body
+        if (body.contentLength() > MAX_INPUT_BYTES) return@use null
+        body.byteStream().use(::readLimited)
+    }
 
     private fun readLimited(input: InputStream): ByteArray? {
         val output = ByteArrayOutputStream()
@@ -155,10 +176,10 @@ class SessionArtworkCache @Inject constructor(
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > EDGE * 2) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > (if (watch) 300 else EDGE) * 2) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-        val scale = EDGE.toFloat() / maxOf(bitmap.width, bitmap.height)
+        val scale = (if (watch) 300 else EDGE).toFloat() / maxOf(bitmap.width, bitmap.height)
         if (scale >= 1f) return bitmap
         return Bitmap.createScaledBitmap(
             bitmap,

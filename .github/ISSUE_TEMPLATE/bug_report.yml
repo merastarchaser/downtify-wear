@@ -1,0 +1,30 @@
+name: Reportar un fallo
+description: Problema de funcionamiento en Wear o Android
+body:
+  - type: markdown
+    attributes:
+      value: No incluyas tokens, contraseñas ni datos privados. Para vulnerabilidades usa SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Versión y dispositivo
+      description: APK, modelo, Android/Wear OS y versión del servidor
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pasos para reproducir
+      description: Indica pantalla, controles y si estabas online u offline
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado y resultado real
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Capturas o logs sin datos privados

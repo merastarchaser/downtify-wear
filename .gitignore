@@ -55,3 +55,13 @@ replay_pid*
 
 # Generated using ignr.py - github.com/Antrikshy/ignr.py
 
+
+# Local Wear OS emulator
+.emulators/
+
+# Local installable artifacts
+dist/
+
+# Local Python helper caches
+__pycache__/
+*.pyc

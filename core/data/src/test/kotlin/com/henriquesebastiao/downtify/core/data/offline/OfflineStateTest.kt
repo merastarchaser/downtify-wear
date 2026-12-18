@@ -64,4 +64,47 @@ class OfflineStateTest {
         assertTrue(s.collections.single().tracks.isEmpty())
         assertTrue(s.plan.toDownload.isEmpty())
     }
+
+    @Test
+    fun anIndividualPinDownloadsOnlyThatTrack() {
+        val s = state(listOf(OfflineCollection(PlaybackContextType.Track, "a2", 1)))
+        assertEquals(listOf("a2"), s.plan.toDownload.map { it.id })
+        assertEquals("a2", s.collections.single().title)
+        assertTrue(s.isKept(PlaybackContextType.Track, "a2"))
+    }
+
+    @Test
+    fun overlappingIndividualAndAlbumDownloadsShareOneCopy() {
+        val s =
+            state(
+                listOf(
+                    OfflineCollection(PlaybackContextType.Track, "a2", 1),
+                    OfflineCollection(PlaybackContextType.Album, "alb1", 2),
+                ),
+            )
+        assertEquals(listOf("a2", "a1"), s.plan.toDownload.map { it.id })
+        assertEquals(200L, s.plan.plannedBytes)
+    }
+
+    @Test
+    fun removingAlbumRetainsTheIndividuallyPinnedSong() {
+        val s =
+            state(
+                listOf(OfflineCollection(PlaybackContextType.Track, "a2", 1)),
+                files = mapOf("a1" to OfflineFile("a1", "a1.flac", 100), "a2" to OfflineFile("a2", "a2.flac", 100)),
+            )
+        assertEquals(setOf("a1"), s.plan.toDelete)
+        assertTrue(s.plan.toDownload.isEmpty())
+        assertEquals(1, s.collections.single().progress.downloaded)
+    }
+
+    @Test
+    fun removingIndividualPinKeepsTheAlbumCopy() {
+        val s =
+            state(
+                listOf(OfflineCollection(PlaybackContextType.Album, "alb1", 1)),
+                files = mapOf("a1" to OfflineFile("a1", "a1.flac", 100), "a2" to OfflineFile("a2", "a2.flac", 100)),
+            )
+        assertTrue(s.plan.toDelete.isEmpty())
+    }
 }

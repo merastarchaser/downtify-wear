@@ -537,7 +537,7 @@ private fun playingFromLabel(type: PlaybackContextType): Int? = when (type) {
     PlaybackContextType.Album -> R.string.player_playing_from_album
     PlaybackContextType.Artist -> R.string.player_playing_from_artist
     PlaybackContextType.Playlist, PlaybackContextType.Liked -> R.string.player_playing_from_playlist
-    PlaybackContextType.Songs -> null
+    PlaybackContextType.Songs, PlaybackContextType.Track -> null
 }
 
 @Composable

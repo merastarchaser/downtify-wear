@@ -3,12 +3,14 @@ package com.henriquesebastiao.downtify.core.player
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Process
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceBitmapLoader
@@ -132,6 +134,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         CarDiagnostics.service(true)
+        val watch = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
         val normalizer = NormalizationAudioProcessor(
             gainForTrack = loudness::gainDb,
             isEnabled = { loudness.enabled.value },
@@ -146,7 +149,9 @@ class PlaybackService : MediaLibraryService() {
                 .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                 .setAudioProcessors(arrayOf(normalizer))
                 .setEnableFloatOutput(false)
-                .setAudioOffloadSupportProvider { _, _ -> AudioOffloadSupport.DEFAULT_UNSUPPORTED }
+                .apply {
+                    if (!watch) setAudioOffloadSupportProvider { _, _ -> AudioOffloadSupport.DEFAULT_UNSUPPORTED }
+                }
                 .build()
         }
         val player = ExoPlayer.Builder(this, renderers)
@@ -163,6 +168,25 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
+        if (watch) {
+            scope.launch {
+                loudness.enabled.collect { normalization ->
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setAudioOffloadPreferences(
+                            TrackSelectionParameters.AudioOffloadPreferences.Builder()
+                                .setAudioOffloadMode(
+                                    if (normalization) {
+                                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                                    } else {
+                                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                                    },
+                                )
+                                .setIsGaplessSupportRequired(true)
+                                .build(),
+                        ).build()
+                }
+            }
+        }
         val callback = SessionCallback()
         session = MediaLibrarySession.Builder(this, player, callback)
             .setBitmapLoader(

@@ -606,7 +606,7 @@ private fun routeFor(recent: RecentContext): Any = when (recent.type) {
     PlaybackContextType.Artist -> ArtistDestination(recent.refId)
     PlaybackContextType.Playlist -> PlaylistRoute(recent.refId)
     PlaybackContextType.Liked -> LikedRoute
-    PlaybackContextType.Songs -> LibraryDestination
+    PlaybackContextType.Songs, PlaybackContextType.Track -> LibraryDestination
 }
 
 private fun routeFor(context: PlaybackContext): Any? = when (context.type) {
@@ -614,7 +614,7 @@ private fun routeFor(context: PlaybackContext): Any? = when (context.type) {
     PlaybackContextType.Artist -> ArtistDestination(context.refId)
     PlaybackContextType.Playlist -> PlaylistRoute(context.refId)
     PlaybackContextType.Liked -> LikedRoute
-    PlaybackContextType.Songs -> null
+    PlaybackContextType.Songs, PlaybackContextType.Track -> null
 }
 
 /** The layouts NavigationSuiteScaffold picks for a phone: where the floating bar takes over. */

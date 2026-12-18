@@ -1,0 +1,63 @@
+name: Verify published Wear release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Wear release tag (for example v0.3.0-wear.2)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Release assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download assets and verify checksums
+        shell: bash
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-wear\.[0-9]+$ ]]
+          gh release download "$RELEASE_TAG" --dir release-assets \
+            --pattern '*.apk' --pattern '*source*.zip' \
+            --pattern 'SHA256SUMS.txt' --pattern 'BUILD-INFO.json'
+          cd release-assets
+          sha256sum --check SHA256SUMS.txt
+      - name: Check APK signature and source notices
+        shell: bash
+        run: |
+          sdkmanager 'build-tools;36.0.0'
+          for apk in release-assets/*.apk; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          done
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, zipfile
+          root = pathlib.Path('release-assets')
+          info = json.loads((root / 'BUILD-INFO.json').read_text())
+          assert info['sourceCommit'] and info['versionName']
+          commit = subprocess.check_output(
+              ['gh', 'api', f"repos/{os.environ['GH_REPO']}/commits/{os.environ['RELEASE_TAG']}", '--jq', '.sha'],
+              text=True,
+          ).strip()
+          assert info['sourceCommit'] == commit, 'Source commit does not match the release tag'
+          archive = next(root.glob('*source*.zip'))
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              for suffix in ('/LICENSE', '/NOTICE.md', '/gradle/wrapper/gradle-wrapper.jar'):
+                  assert any(n.endswith(suffix) for n in z.namelist()), suffix
+          PY

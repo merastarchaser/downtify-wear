@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
@@ -163,7 +164,13 @@ class OfflineRepository @Inject constructor(
 
     /** The offline copy of [trackId], when there's a complete one. Safe from any thread. */
     fun localFile(trackId: String): File? {
-        val file = state.value?.files?.get(trackId) ?: return null
+        // Media resumption can beat Room's initial flow after a cold boot.
+        val file = state.value?.files?.get(trackId) ?: if (state.value == null) {
+            runBlocking(Dispatchers.IO) { dao.files().firstOrNull { it.trackId == trackId }?.toModel() }
+        } else {
+            null
+        }
+        file ?: return null
         return storage.file(file.fileName).takeIf { storage.usable(file.fileName, file.bytes) }
     }
 
@@ -174,6 +181,17 @@ class OfflineRepository @Inject constructor(
             dao.upsertCollection(OfflineCollectionEntity(key, type.name, refId, System.currentTimeMillis()))
         } else {
             dao.deleteCollection(key)
+        }
+    }
+
+    /** Explicit retry after reaching home Wi-Fi or after a worker exhausted its retries. */
+    fun retryDownloads() {
+        scheduledIds = emptySet()
+        scheduledWifiOnly = null
+        scope.launch {
+            state.filterNotNull().first().let {
+                schedule(it.plan.toDownload.mapTo(mutableSetOf()) { t -> t.id }, it.wifiOnly)
+            }
         }
     }
 
@@ -348,6 +366,9 @@ class OfflineRepository @Inject constructor(
             PlaybackContextType.Playlist ->
                 c.refId to
                     (playlists.firstOrNull { it.name == c.refId }?.let { snapshot.tracks(it.trackIds) } ?: emptyList())
+
+            PlaybackContextType.Track -> snapshot.byId[c.refId]
+                .let { (it?.displayTitle ?: "") to listOfNotNull(it) }
 
             PlaybackContextType.Liked -> "" to snapshot.tracks(liked)
 

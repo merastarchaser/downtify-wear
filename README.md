@@ -1,4 +1,90 @@
-# Downtify for Android
+# Downtify Wear
+
+**Tu música de Downtify en el reloj, también cuando sales de casa sin conexión.**
+
+Adaptación independiente para Wear OS, mantenida por [Johan Mera (@merastarchaser)](https://github.com/merastarchaser), basada en [Downtify Android](https://github.com/henriquesebastiao/downtify-android) de [Henrique Sebastião](https://github.com/henriquesebastiao) y sus colaboradores. Se conserva el cliente Android para teléfono y se añade un cliente autónomo para reloj. **No es una publicación oficial del proyecto original ni de OnePlus.**
+
+[Descargar APK Wear](https://github.com/merastarchaser/downtify-wear/releases/latest) · [Instalación y uso](docs/WEAR-OS-ES.md) · [Todas las funciones](docs/FEATURES.md) · [Galería](docs/SCREENSHOTS.md) · [Créditos](NOTICE.md)
+
+## Las dos aplicaciones
+
+| | Wear OS (`:wear`) | Android para teléfono (`:app`) |
+| --- | --- | --- |
+| Propósito | Música desde el reloj, con prioridad offline | Biblioteca y funciones del cliente original para móvil |
+| Sistema mínimo | Wear OS 3 / Android API 30 | Android 8 / API 26 |
+| Identificador release | `com.henriquesebastiao.downtify.wear` | `com.henriquesebastiao.downtify` |
+| Navegación | Home, Search, Library y Downloads | Home, Search, Library y menú lateral |
+| Este release | APK Wear y código fuente | Código y compilación; no incluye una APK nueva de teléfono |
+
+Ambas requieren tu propio [servidor Downtify](https://github.com/henriquesebastiao/downtify). Descargar en el servidor y guardar en el reloj son operaciones distintas.
+
+## Capturas Wear
+
+Capturas reales del emulador oficial Wear OS 6, circular, 466 × 466. Los títulos, audio y carátulas son datos sintéticos del fixture; no contienen la biblioteca privada del usuario.
+
+| Reproductor | Volumen y corona | Playlists |
+| --- | --- | --- |
+| ![Reproductor ondulado](docs/wear-v2/player.png) | ![Volumen vertical](docs/wear-v2/volume.png) | ![Home con playlists](docs/wear-v2/home-playlists.png) |
+
+| Search | Library | Downloads |
+| --- | --- | --- |
+| ![Search](docs/wear-v2/search.png) | ![Library](docs/wear-v2/library-songs.png) | ![Downloads](docs/wear-v2/downloads.png) |
+
+La [galería completa](docs/SCREENSHOTS.md) añade menús, cola, opciones y pantallas offline, un video del progreso y referencias del teléfono atribuidas al proyecto original.
+
+## Funciones principales
+
+- **Offline:** canciones individuales, álbumes, playlists y Me gusta en el almacenamiento del reloj. Library y Downloads permiten reproducir copias completas sin servidor; los archivos compartidos no se duplican.
+- **Descarga individual:** ⋮ en Home, Search o Library. Si el servidor aún debe preparar la canción, la solicitud se conserva y la copia al reloj empieza cuando aparece en la biblioteca.
+- **Home online:** playlists con carátula y canciones fuera de playlists normales; el catálogo se oculta si el servidor queda inaccesible.
+- **Reproductor circular:** fondo con carátula completa, progreso ondulado animado, anterior/siguiente, Play/Pausa y botones translúcidos de cola, volumen y opciones.
+- **Volumen:** corona desde el reproductor o Volumen; controles +/− verticales. El firmware debe emitir eventos rotatorios compatibles.
+- **Segundo plano:** servicio Media3, sesión multimedia del sistema y controles de auriculares conectados directamente al reloj.
+- **Enlace autónomo:** dirección/IP del servidor y cuenta o código de Downtify; no requiere instalar el cliente del teléfono.
+- **Online adicional:** búsqueda, enlaces compatibles, recomendaciones, similares, podcasts y papelera para administradores, según las capacidades del servidor.
+- **Recursos:** carátulas persistentes de hasta 480 px, caché RAM de imágenes de 8 MiB y audio en calidad original. La interfaz Wear no consulta ni descarga letras.
+
+La [matriz de funciones](docs/FEATURES.md) describe cómo usar cada opción, su disponibilidad offline y las diferencias frente al teléfono.
+
+## Empezar
+
+1. Descarga `Downtify-Wear-0.3.0-wear.2.apk` de [Releases](https://github.com/merastarchaser/downtify-wear/releases).
+2. Enlaza el Mac con Depuración inalámbrica e instala con `adb install -r`; sigue [la guía](docs/WEAR-OS-ES.md).
+3. Abre Downtify e introduce la dirección completa del servidor, por ejemplo `http://192.168.1.20:8000`. Registra el reloj como dispositivo independiente.
+4. Descarga música en casa y espera a que Downloads indique archivos completos. Una solicitud pendiente todavía no es audio offline.
+5. Conecta auriculares al reloj y prueba Library con Wi-Fi apagado antes de salir.
+
+El código ADB de seis dígitos enlaza Mac y reloj. El de ocho caracteres de Downtify enlaza la aplicación con el servidor. No son intercambiables.
+
+## Desarrollo, contribuciones y releases
+
+Requiere JDK 21 y Android SDK API 37. Wear compila con API 37 y usa `targetSdk 36`.
+
+```bash
+git clone https://github.com/merastarchaser/downtify-wear.git
+cd downtify-wear
+./gradlew :wear:assembleDebug :app:assembleDebug
+./gradlew spotlessCheck detekt testDebugUnitTest :core:model:test :wear:lintRelease :app:lintDebug
+```
+
+[Desarrollo y arquitectura](docs/DEVELOPMENT.md) · [Contribuir](CONTRIBUTING.md) · [Protección de main y excepción OWNER](docs/GITHUB-GOVERNANCE.md) · [Releases](docs/releasing.md) · [Seguridad](SECURITY.md)
+
+## Verificación y límites
+
+Wear se probó en el emulador oficial Wear OS 6: 264 pruebas unitarias de los módulos compartidos/Wear, una prueba nativa de volumen con corona, descargas individuales, recuperación tras reiniciar, actualización sin borrar datos y reproducción offline en segundo plano. Son resultados históricos documentados en [verificación wear.2](docs/WEAR-V2-VALIDATION.md); el CI vuelve a validar cada PR.
+
+El objetivo es OnePlus Watch 4 OPWWE261. Corona física, Bluetooth, batería y ejecución durante un entrenamiento requieren la [prueba en el reloj](docs/WEAR-OS-ES.md#6-prueba-de-aceptación-en-tu-opwwe261). Los podcasts son online. Wear omite letras, QR, Android Auto y personalización visual del teléfono. No se afirma certificación del fabricante ni equivalencia total de interfaces.
+
+## Autoría y licencia
+
+**GNU GPL versión 3**, texto íntegro en [LICENSE](LICENSE). Se conserva el historial desde el commit base [`b96261f`](https://github.com/henriquesebastiao/downtify-android/commit/b96261f11aed540aec471701fc8c086734549c25), los avisos y el crédito a los autores originales. La adaptación Wear se identifica por separado en [NOTICE.md](NOTICE.md), junto a los créditos de PixelPlayer y otras referencias visuales. Cada APK publicada incluye su código fuente correspondiente. La licencia del código no concede derechos sobre música, marcas o servicios de terceros. Software sin garantía, según LICENSE.
+
+<details>
+<summary>README heredado: cliente Android original, funciones y créditos</summary>
+
+El siguiente contenido describe el proyecto original; sus enlaces de descarga y soporte pertenecen a Henrique Sebastião. Para las APK de este fork usa el enlace Releases de arriba. Las capturas de teléfono siguientes son del README original, no nuevas capturas de esta adaptación.
+
+# Downtify for Android (upstream)
 
 The official Android client for [Downtify](https://github.com/henriquesebastiao/downtify), the self-hosted music server. It finds your server on the home network (or takes an address you type), signs in with your Downtify account, syncs the library and streams it — original quality on Wi-Fi, transcoded on mobile data — with the system media notification, lock screen and Bluetooth controls.
 
@@ -118,3 +204,5 @@ These are designs, not code: Downtify implements them in its own components (`:c
 GPL-3.0 — see [LICENSE](LICENSE).
 
 Android Auto stability: see [the diagnostic and receiver acceptance checklist](docs/android-auto.md#stability-follow-up-full-phone-freeze-report). Launcher visibility and unit tests alone do not validate a full-phone freeze fix.
+
+</details>
