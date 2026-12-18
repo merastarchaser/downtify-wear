@@ -19,9 +19,9 @@ Global priority session is com.android.server.telecom/HeadsetMediaButton/1 (user
 User Records:
 Record for full_user=0
   Volume key long-press listener: null
-  Volume key long-press listener package: 
+  Volume key long-press listener package:
   Media key listener: null
-  Media key listener package: 
+  Media key listener package:
   OnMediaKeyEventDispatchedListener: added 0 listener(s)
   OnMediaKeyEventSessionChangedListener: added 1 listener(s)
     from com.google.android.bluetooth
@@ -43,7 +43,7 @@ Record for full_user=0
       metadata: size=13, description=Solar Drift, Aurora Club, Horizons
       queueTitle=Canciones, size=4
 Audio playback (lastly played comes first)
-  uid=10083 packages=com.henriquesebastiao.downtify.wear 
+  uid=10083 packages=com.henriquesebastiao.downtify.wear
 Media session config:
   media_button_receiver_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
   media_session_calback_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
