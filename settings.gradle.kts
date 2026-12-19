@@ -25,3 +25,5 @@ include(":core:designsystem")
 include(":core:network")
 include(":core:data")
 include(":core:player")
+
+include(":wear")

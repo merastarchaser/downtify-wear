@@ -8,7 +8,7 @@ package com.henriquesebastiao.downtify.core.model
 data class OfflineCollection(
     /** [PlaybackContextType.Album], [PlaybackContextType.Playlist] or [PlaybackContextType.Liked]. */
     val type: PlaybackContextType,
-    /** Album id or playlist name; blank for Liked songs. */
+    /** Album id, playlist name or individual track id; blank for Liked songs. */
     val refId: String,
     /** Unix millis. Older collections download first and keep their place when space runs out. */
     val addedAt: Long,
@@ -16,7 +16,13 @@ data class OfflineCollection(
     val key: String get() = keyOf(type, refId)
 
     companion object {
-        val KEEPABLE = setOf(PlaybackContextType.Album, PlaybackContextType.Playlist, PlaybackContextType.Liked)
+        val KEEPABLE =
+            setOf(
+                PlaybackContextType.Album,
+                PlaybackContextType.Playlist,
+                PlaybackContextType.Liked,
+                PlaybackContextType.Track,
+            )
 
         fun keyOf(type: PlaybackContextType, refId: String): String = "${type.name}:$refId"
     }

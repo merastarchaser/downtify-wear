@@ -1,57 +1,64 @@
-# Releasing
+# Publicar y actualizar Downtify Wear
 
-Publishing a GitHub release builds the app in CI and attaches the signed APK
-(`downtify-android-v<version>.apk`, plus a `.sha256`) to it — see
-`.github/workflows/release.yml`.
+## Release distribuido
 
-## Each release
+Tag `v0.3.0-wear.2`, APK `Downtify-Wear-0.3.0-wear.2.apk`, identificador `com.henriquesebastiao.downtify.wear`, versionCode 2. Esta publicación es del fork de @merastarchaser; no una release oficial de Henrique Sebastião ni una APK nueva para teléfono.
 
-1. In `app/build.gradle.kts`, under `defaultConfig`:
-   - `versionName` — the version people see, e.g. `"0.2.0"`. It's the only place: Settings › About reads it
-     from `BuildConfig.VERSION_NAME`.
-   - `versionCode` — an integer that **must go up with every release** (Android refuses to update to an equal
-     or lower one). Nothing checks it for you.
-2. Commit and push that change.
-3. On GitHub, create a release with the tag `v<versionName>` (e.g. `v0.2.0`) on that commit and **publish** it
-   (a draft or a pre-release saved as a draft doesn't trigger the build).
-4. The workflow checks the tag against `versionName` (and fails with a message if they differ), builds, checks the
-   signature, and uploads the APK to the release. A few minutes later it's in the release's assets.
+Se conserva la firma local de desarrollo de wear.1/2 para actualizar las instalaciones existentes. Huella SHA-256 del certificado público:
 
-To rebuild an existing release (say a secret was wrong): Actions › Release APK › Run workflow, and give its tag.
-
-## One-time setup: the release key
-
-The APK has to be signed with the same key every time, or phones can't update from one release to the next.
-Create it once and **keep a backup outside GitHub** — if it's lost, no future release can update the installed apps.
-
-```bash
-keytool -genkeypair -v -keystore downtify-release.jks -alias downtify \
-  -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 downtify-release.jks   # macOS: base64 -i downtify-release.jks
+```text
+ad84d2b02bda8b0cb06d5421a26c962a5bc09a4ef2c69827b57b9d0db08c37a2
 ```
 
-Then add four repository secrets (Settings › Secrets and variables › Actions):
+La APK está optimizada con R8 y reducción de recursos, pero la firma es de desarrollo, no de tienda. No se sube el keystore al repositorio ni se cambia de clave silenciosamente. Reconstruir en otro equipo sin esa clave produce una APK con otra firma. Los artefactos debug del CI sirven para pruebas, no para actualizar esta release.
 
-| Secret | Value |
-|---|---|
-| `ANDROID_KEYSTORE_BASE64` | the base64 output above |
-| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
-| `ANDROID_KEY_ALIAS` | `downtify` (the `-alias` you gave) |
-| `ANDROID_KEY_PASSWORD` | the key password |
+## Contenido de cada publicación
 
-Never commit the keystore (`*.jks` is git-ignored).
+- APK Wear instalable, firmada y verificada.
+- `Downtify-Wear-source-wear.2.zip`: código fuente correspondiente, Gradle Wrapper, configuración de compilación, GPL y avisos. Se genera del commit etiquetado, excluyendo secretos/caches/archivos locales.
+- `SHA256SUMS.txt`: integridad de APK, fuente y metadatos.
+- `BUILD-INFO.json`: versión, commit fuente y huella pública de firma.
+- Notas: funciones, compatibilidad, instalación, firma, pruebas realizadas y límites pendientes en hardware.
 
-## Building a release APK locally
+El tag conserva el código y GitHub ofrece también sus archivos fuente automáticos. No se incluyen música privada ni claves. La distribución conserva [GPL-3.0 y atribución](../NOTICE.md).
 
-`./gradlew :app:assembleRelease` signs with the debug key unless these are set (the CI workflow sets them):
+## Preparar una actualización
+
+1. Cambia `versionCode` y `versionName` en `wear/build.gradle.kts`; incrementa versionCode para una versión nueva. Mantén coherentes texto de versión, guía, nombres y changelog. No cambies la versión de teléfono si no vas a distribuirlo.
+2. Abre un PR a main. Espera los cuatro checks obligatorios y revisión OWNER, o excepción de revisión en un PR propio. Nunca omitas el CI para publicar.
+3. Compila desde el commit final de main, usando el equipo/clave estables. Si hay cambios de UI o reproducción, prueba la release optimizada en emulador y hardware según alcance.
+4. Verifica firma y actualización con `adb install -r` sobre la versión anterior en un destino de prueba. Confirma datos offline y enlace.
+5. Crea el tag sobre ese commit, genera el fuente y checksums, y publica los assets. El flujo manual evita enviar la clave local de desarrollo a un servicio externo.
 
 ```bash
-export DOWNTIFY_KEYSTORE_FILE=/path/to/downtify-release.jks
-export DOWNTIFY_KEYSTORE_PASSWORD=…
-export DOWNTIFY_KEY_ALIAS=downtify
-export DOWNTIFY_KEY_PASSWORD=…
+./gradlew spotlessCheck detekt testDebugUnitTest :core:model:test \
+  :wear:assembleRelease :wear:lintRelease :app:assembleDebug :app:lintDebug
+
+# Sustituye las versiones para una publicación nueva.
+git tag -a v0.3.0-wear.2 -m "Downtify Wear 0.3.0-wear.2"
+git push origin v0.3.0-wear.2
+git archive --format=zip --prefix=downtify-wear/ \
+  -o Downtify-Wear-source-wear.2.zip v0.3.0-wear.2
 ```
 
-The result is `app/build/outputs/apk/release/app-release.apk`. R8 shrinks it, so run a release build on a device
-before you publish when you've added a library: reflection-based libraries need keep rules in
-`app/proguard-rules.pro` (the ML Kit scanner one is there).
+Comprueba la APK con el `apksigner` del SDK y calcula SHA-256 con `shasum -a 256` en Mac o `sha256sum` en Linux. Escribe los checksums dentro de la carpeta de assets para que contengan nombres portables, no rutas del equipo.
+
+```bash
+gh release create v0.3.0-wear.2 --repo merastarchaser/downtify-wear \
+  --verify-tag --title "Downtify Wear 0.3.0-wear.2" \
+  --notes-file release-notes.md --draft \
+  Downtify-Wear-0.3.0-wear.2.apk Downtify-Wear-source-wear.2.zip \
+  SHA256SUMS.txt BUILD-INFO.json
+# Tras revisar assets/notas, publicar el borrador:
+gh release edit v0.3.0-wear.2 --repo merastarchaser/downtify-wear --draft=false
+```
+
+El workflow **Verify published Wear release** descarga los assets públicos, verifica checksums y firma y comprueba que el fuente incluye licencia, avisos y Wrapper. No compila una APK distinta ni sustituye la firmada localmente. También puede ejecutarse manualmente para repetir la auditoría de un tag existente. No reemplaza los checks del PR ni certifica el hardware.
+
+## Instalar sin perder datos
+
+Descarga la APK y los checksums de la misma release. Conserva la firma y usa `adb install -r`, como explica [WEAR-OS-ES.md](WEAR-OS-ES.md). No desinstales como paso de actualización. Un error de firma no se resuelve borrando datos sin explicar sus consecuencias.
+
+## Teléfono
+
+`:app` mantiene su propia versión y configuración de firma heredadas. No publiques una APK con el identificador oficial y una clave diferente como si fuese una actualización oficial. Si se distribuye en el futuro, documenta su firma, canal y convivencia con el original. El release actual publica solamente Wear.

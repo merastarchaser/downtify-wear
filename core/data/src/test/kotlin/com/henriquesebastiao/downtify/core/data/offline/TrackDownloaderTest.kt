@@ -134,6 +134,27 @@ class TrackDownloaderTest {
     }
 
     @Test
+    fun partialResponseIsNotACompleteSongUntilTheAdvertisedTotalArrives() = runTest {
+        part.writeText("012")
+        server.enqueue(MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 3-5/10").body("345").build())
+        assertTrue(downloader.download(url(), part) is TrackDownloader.Result.Failed)
+        assertEquals("012345", part.readText())
+        server.enqueue(MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 6-9/10").body("6789").build())
+        assertEquals(TrackDownloader.Result.Complete(10), downloader.download(url(), part))
+    }
+
+    @Test
+    fun captivePortalOrProxyHtmlIsNeverCommittedAsMusic() = runTest {
+        server.enqueue(
+            MockResponse.Builder().code(
+                200,
+            ).addHeader("Content-Type", "text/html").body("<html>Sign in to Wi-Fi</html>").build(),
+        )
+        assertTrue(downloader.download(url(), part) is TrackDownloader.Result.Failed)
+        assertFalse(part.exists())
+    }
+
+    @Test
     fun anUnreachableServerFails() = runTest {
         val url = url()
         server.close()

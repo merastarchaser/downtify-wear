@@ -12,7 +12,7 @@ data class RecentContext(
     val key: String get() = "${type.name}:$refId"
 }
 
-enum class PlaybackContextType { Album, Artist, Playlist, Liked, Songs }
+enum class PlaybackContextType { Album, Artist, Playlist, Liked, Songs, Track }
 
 /** Where the queue came from: shown in Now Playing ("Playing from album") and recorded for Home. */
 data class PlaybackContext(val type: PlaybackContextType, val refId: String, val title: String)

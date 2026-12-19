@@ -75,11 +75,22 @@ class TrackDownloader(private val client: OkHttpClient) {
 
     private suspend fun write(response: Response, part: File, from: Long, onProgress: (Long) -> Unit): Result {
         val body = response.body
+        val type = body.contentType()
+        if (type?.type == "text" || type?.subtype == "json" || type?.subtype?.endsWith("+json") == true) {
+            part.delete()
+            return Result.Failed(response.code, IOException("Server returned a document instead of audio"))
+        }
+        val rangeTotal = if (response.code == HTTP_PARTIAL) {
+            response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+        } else {
+            null
+        }
         val expected = body.contentLength().takeIf { it >= 0 }?.let { it + from }
         val written = FileOutputStream(part, from > 0).use { out ->
             body.byteStream().use { input -> copy(input, out, from, onProgress).also { out.fd.sync() } }
         }
-        return if (expected != null && written != expected) {
+        val incomplete = expected?.let { written != it } == true || rangeTotal?.let { written != it } == true
+        return if (incomplete) {
             Result.Failed(null, IOException("Got $written of $expected bytes"))
         } else if (!OfflineFileHealth().usable(part, written)) {
             // Do not resume a bad prefix forever. Only the unusable temporary copy is discarded.
